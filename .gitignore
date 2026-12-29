@@ -1,0 +1,8 @@
+# test outputs and generated config
+test/run/
+test/step3_RECO_cfg.py
+*.root
+__pycache__/
+*.pyc
+# EOS version directories
+.sys.v#*
