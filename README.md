@@ -53,7 +53,8 @@ needed to redo the analysis without the RECO (about 10 MB/event).
 The purity of a track is its shared rechits divided by its rechits, with respect to one truth
 particle.
 
-**`trackerMuons`**: one entry per reco global or tracker muon.
+**`trackerMuons`**: one entry per reco muon with an inner track (no selection on the muon
+type: use the `isGlobal`, `isTracker`, `isPFMuon` flags in the analysis).
 
 | Branch | Content |
 |---|---|

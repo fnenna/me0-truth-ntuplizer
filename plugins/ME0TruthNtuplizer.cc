@@ -3,7 +3,7 @@
 //
 //   purity  shared rechits / rechits of the track = 1 - score of the RecoToTruthFixed row
 //
-// TTree trackerMuons: one entry per reco global or tracker muon, with its flags and the purity of
+// TTree trackerMuons: one entry per reco muon with an inner track, with its flags and the purity of
 //   its track w.r.t. the best truth muon (trkMuPurity, 0 if none). Fake rate at a threshold X:
 //   fraction of the muons with trkMuPurity < X.
 // TTree genMuons: one entry per truth muon with pt > muonMinPt (graph_* = momentum of the truth-graph
@@ -86,7 +86,7 @@ ME0TruthNtuplizer::ME0TruthNtuplizer(edm::ParameterSet const& cfg)
 
 void ME0TruthNtuplizer::beginJob() {
   edm::Service<TFileService> fs;
-  recoTree_ = fs->make<TTree>("trackerMuons", "Global or tracker muons: purity of the track");
+  recoTree_ = fs->make<TTree>("trackerMuons", "Reco muons with an inner track: purity of the track");
   genTree_ = fs->make<TTree>("genMuons", "Truth muons: the reco muons whose track shares hits with them");
   for (TTree* t : {recoTree_, genTree_}) {
     t->Branch("run", &b_run, "run/i");
@@ -126,14 +126,13 @@ void ME0TruthNtuplizer::analyze(edm::Event const& event, edm::EventSetup const&)
   auto const trkFixed = event.getHandle(trkFixedToken_);
   const edm::ProductID trackPid = tracks.isValid() ? tracks.id() : edm::ProductID{};
 
-  auto isMuon = [&](unsigned int id) { return id < nParticles && std::abs(graph.particle(id).pdgId()) == 13; };
+  auto isMuon = [&](unsigned int id) { return std::abs(graph.particle(id).pdgId()) == 13; };
 
-  // global or tracker muons whose inner track is in the associated track collection
+  // muons whose inner track is in the associated track collection
   std::vector<reco::Muon const*> recoMuons;
   if (muons.isValid())
     for (auto const& mu : *muons)
-      if ((mu.isGlobalMuon() || mu.isTrackerMuon()) && mu.innerTrack().isNonnull() &&
-          mu.innerTrack().id() == trackPid)
+      if (mu.innerTrack().isNonnull() && mu.innerTrack().id() == trackPid)
         recoMuons.push_back(&mu);
 
   // ── reco muons: purity of the track w.r.t. the best truth muon ──
