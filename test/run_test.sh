@@ -1,7 +1,8 @@
 #!/bin/bash
 # Run the step3 RECO + truth associators + ME0TruthNtuplizer on a few events.
 #   run_test.sh <step2 file> [nEvents=2] [extra cmsRun options, e.g. recoContent=slim]
-# The step2 file must have the truth graph (truthLogicalGraphProducer). Output in test/run/:
+# The step2 file must have the truth graph (truthLogicalGraphProducer) and, for the segment truth
+# at the strip / wire level, the muon digi sim links (FEVTDEBUGHLT). Output in test/run/:
 # me0_truth.root, log.txt (and step3.root with recoContent=slim).
 cd "$(dirname "$0")" || exit 1
 [ -n "$CMSSW_BASE" ] || { echo "cmsenv first"; exit 1; }

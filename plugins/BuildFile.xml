@@ -1,5 +1,6 @@
 <library file="ME0TruthNtuplizer.cc" name="GenAnalysisME0TruthNtuplizer">
   <use name="CommonTools/UtilAlgos"/>
+  <use name="DataFormats/MuonDetId"/>
   <use name="DataFormats/MuonReco"/>
   <use name="DataFormats/TrackReco"/>
   <use name="FWCore/Framework"/>

@@ -1,4 +1,4 @@
-"""Step3 RECO + track truth associator + ME0TruthNtuplizer (muon efficiency and fake rate).
+"""Step3 RECO + track and muon-segment truth associators + ME0TruthNtuplizer (muon efficiency and fake rate).
 
 step3_RECO_cfg.py is made once by setup_configs.sh (me0id or plain).
 
@@ -35,9 +35,15 @@ if options.inputFiles:
 process.maxEvents.input = options.maxEvents
 process.MessageLogger.cerr.FwkReport.reportEvery = 10
 
-# Truth associators: only the offline track one
+# Truth associators: only the offline track and muon-segment ones
 process.schedule.remove(process.truthGraphAssociatorsPath)
-process.truthGraphAssociatorsPath = cms.Path(process.truthBranchTargets + process.allTrackToTruthBranchAssociators)
+process.truthGraphAssociatorsPath = cms.Path(
+    process.truthBranchTargets
+    + process.allTrackToTruthBranchAssociators
+    + process.allGEMSegmentToTruthBranchAssociators
+    + process.allCSCSegmentToTruthBranchAssociators
+    + process.allDTSegmentToTruthBranchAssociators
+)
 process.schedule.append(process.truthGraphAssociatorsPath)
 
 # Output: only the ntuple, or a slim RECO to redo the analysis without the RECO
@@ -55,6 +61,12 @@ SLIM_CONTENT = [
     "drop *_ticlTrackstersKalmanFilter_KFHits_*",
     "keep *_truthLogicalGraphProducer_*_*",
     "keep *_allTrackToTruthBranchAssociators_*_*",
+    "keep *_gemSegments_*_*",
+    "keep *_cscSegments_*_*",
+    "keep *_dt4DSegments_*_*",
+    "keep *_allGEMSegmentToTruthBranchAssociators_*_*",
+    "keep *_allCSCSegmentToTruthBranchAssociators_*_*",
+    "keep *_allDTSegmentToTruthBranchAssociators_*_*",
 ]
 if options.recoContent == "none":
     process.schedule.remove(process.FEVTDEBUGHLToutput_step)
