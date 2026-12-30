@@ -6,7 +6,8 @@
 // TTree trackerMuons: one entry per reco global or tracker muon, with its flags and the purity of
 //   its track w.r.t. the best truth muon (trkMuPurity, 0 if none). Fake rate at a threshold X:
 //   fraction of the muons with trkMuPurity < X.
-// TTree genMuons: one entry per truth muon with pt > muonMinPt, with every reco muon whose track
+// TTree genMuons: one entry per truth muon with pt > muonMinPt (graph_* = momentum of the truth-graph
+//   particle: GEN for GEN+SIM particles, SimTrack for SIM-only ones), with every reco muon whose track
 //   shares hits with it (cand_*). Efficiency at a threshold X: fraction of the truth muons with a
 //   candidate with cand_trkPurity >= X.
 
@@ -101,9 +102,9 @@ void ME0TruthNtuplizer::beginJob() {
   r->Branch("isPFMuon", &r_isPFMuon, "isPFMuon/I");
   r->Branch("trkMuPurity", &r_trkMuPurity, "trkMuPurity/F");
   auto* g = genTree_;
-  g->Branch("genPt", &g_pt, "genPt/F");
-  g->Branch("genEta", &g_eta, "genEta/F");
-  g->Branch("genPhi", &g_phi, "genPhi/F");
+  g->Branch("graph_pt", &g_pt, "graph_pt/F");
+  g->Branch("graph_eta", &g_eta, "graph_eta/F");
+  g->Branch("graph_phi", &g_phi, "graph_phi/F");
   g->Branch("isSignal", &g_isSignal, "isSignal/I");
   g->Branch("cand_pt", &c_pt);
   g->Branch("cand_eta", &c_eta);

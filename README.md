@@ -68,7 +68,7 @@ kinematic window is chosen in the analysis).
 
 | Branch | Content |
 |---|---|
-| `genPt`, `genEta`, `genPhi` | kinematics |
+| `graph_pt`, `graph_eta`, `graph_phi` | kinematics of the truth-graph particle: the GEN momentum for GEN+SIM particles, the SimTrack momentum for SIM-only ones |
 | `isSignal` | the muon is not from pileup |
 | `cand_*` | every reco muon whose track shares hits with the truth muon: `cand_pt`, `cand_eta`, `cand_isGlobal`, `cand_isTracker`, `cand_isPFMuon`, `cand_trkPurity` (purity of its track w.r.t. this truth muon) |
 
