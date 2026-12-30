@@ -19,16 +19,3 @@
   <use name="root"/>
   <flags EDM_PLUGIN="1"/>
 </library>
-
-<library file="MuonCellTruthHitIndexProducer.cc" name="GenAnalysisME0TruthMuonCellHitIndex">
-  <use name="DataFormats/Common"/>
-  <use name="FWCore/Framework"/>
-  <use name="FWCore/ParameterSet"/>
-  <use name="FWCore/Utilities"/>
-  <use name="PhysicsTools/TruthInfo"/>
-  <use name="SimDataFormats/DigiSimLinks"/>
-  <use name="SimDataFormats/GEMDigiSimLink"/>
-  <use name="SimDataFormats/TrackerDigiSimLink"/>
-  <use name="SimDataFormats/TruthInfo"/>
-  <flags EDM_PLUGIN="1"/>
-</library>

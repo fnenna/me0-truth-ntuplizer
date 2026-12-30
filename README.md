@@ -13,7 +13,6 @@ fraction), so the matching criterion, for example purity >= 0.6, is chosen in th
 | File | What it does |
 |---|---|
 | `plugins/ME0TruthNtuplizer.cc` | the ntuplizer (trees `me0truth/trackerMuons` and `me0truth/genMuons`) |
-| `plugins/MuonCellTruthHitIndexProducer.cc` | a Muon-only truth hit index keyed by cell (GEM and CSC strip, DT wire), built from the muon digi sim links. The standard hit index keys the Muon channel by DetId only |
 | `python/me0Truth_cff.py` | `addME0Truth(process, outputFile, ...)` adds the ntuplizer to a process |
 | `test/setup_configs.sh` | makes `step3_RECO_cfg.py` with `cmsDriver.py` |
 | `test/step3_me0truth_cfg.py` | step3 RECO + truth associators + ntuplizer |
@@ -25,7 +24,8 @@ The package needs two branches of [fnenna/cmssw](https://github.com/fnenna/cmssw
 `CMSSW_20_1_0_pre7`:
 
 - `me0id-kf-me0truth-master`: the HGCAL Kalman Filter and the KF muon ID in TICL;
-- `muon-segment-truth-assoc`: the truth associators of the DT, CSC and GEM segments.
+- `muon-segment-truth-assoc`: the truth associators of the DT, CSC and GEM segments, and the
+  Muon channel of the truth hit index keyed by cell (DT wire, CSC/GEM strip).
 
 ```bash
 cmsrel CMSSW_20_1_0_pre7
@@ -42,7 +42,9 @@ scram b -j 8
 
 The input is a step2 file (DIGI, L1, HLT) with:
 - the truth graph, i.e. `truthLogicalGraphProducer` and the raw graph of the mixing;
-- the muon digi sim links (event content FEVTDEBUGHLT).
+- the muon digi sim links (event content FEVTDEBUGHLT);
+- made with `muon-segment-truth-assoc`, so that the Muon channel of its hit index is keyed by
+  cell. An older step2 still works, but the segments are matched on the DetId alone.
 
 ```bash
 cd $CMSSW_BASE/src/GenAnalysis/ME0Truth/test

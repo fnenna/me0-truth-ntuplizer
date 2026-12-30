@@ -10,8 +10,8 @@
 //               (score of the TruthToReco row)
 //   adaptive    the single particle of the RecoToTruthAdaptive{Nominal,Tight} rows
 // For the segments the cells are (eta partition, strip) for GEM, (layer, strip) for CSC and
-// (layer, wire) for DT when the segment associators run on the cell-keyed hit index of
-// MuonCellTruthHitIndexProducer, the DetId alone on the standard hit index.
+// (layer, wire) for DT, when the Muon channel of the hit index is keyed by cell; the DetId
+// alone on a hit index made before.
 //
 // TTree trackerMuons: one entry per reco tracker muon with >= 1 ME0 chamber match (the same
 //   selection as TrackerMuonME0EfficiencyAnalyzer). Track: best muon of the Fixed row

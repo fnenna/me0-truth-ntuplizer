@@ -38,21 +38,11 @@ if options.inputFiles:
 process.maxEvents.input = options.maxEvents
 process.MessageLogger.cerr.FwkReport.reportEvery = 10
 
-# Local only: the muon segments are matched on a Muon channel keyed by cell (DT wire, CSC and
-# GEM strip), made from the muon digi sim links of the step2 (GenAnalysis/ME0Truth
-# MuonCellTruthHitIndexProducer). The standard hit index keys it by DetId only. The tracks keep
-# the stored hit index.
-process.muonTruthHitIndex = cms.EDProducer("MuonCellTruthHitIndexProducer")
-for _name in ("allGEMSegmentToTruthBranchAssociators", "allCSCSegmentToTruthBranchAssociators",
-              "allDTSegmentToTruthBranchAssociators"):
-    getattr(process, _name).hitIndex = cms.InputTag("muonTruthHitIndex")
-
 # Truth associators: only the offline track and muon-segment ones
 process.schedule.remove(process.truthGraphAssociatorsPath)
 process.truthGraphAssociatorsPath = cms.Path(
     process.truthBranchTargets
     + process.allTrackToTruthBranchAssociators
-    + process.muonTruthHitIndex
     + process.allGEMSegmentToTruthBranchAssociators
     + process.allCSCSegmentToTruthBranchAssociators
     + process.allDTSegmentToTruthBranchAssociators
