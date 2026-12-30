@@ -13,13 +13,12 @@
 // (layer, wire) for DT, when the Muon channel of the hit index is keyed by cell; the DetId
 // alone on a hit index made before.
 //
-// TTree trackerMuons: one entry per reco tracker muon with >= 1 ME0 chamber match (the same
-//   selection as TrackerMuonME0EfficiencyAnalyzer). Track: best muon of the Fixed row
+// TTree trackerMuons: one entry per reco global or tracker muon. Track: best muon of the Fixed row
 //   (trkMu*), its parent (for decays in flight: the parent branch contains the muon), the best
 //   particle of any species (trkBest*), the adaptive matches. Segments (vectors, one per ME0
 //   segment of the muon): the same, plus the purity w.r.t. the muon of the track.
 // TTree genMuons: one entry per truth muon (pt, |eta| window). The candidates (vectors): every
-//   tracker muon of the event whose track or one ME0 segment shares hits with this muon, with
+//   global or tracker muon of the event whose track or one ME0 segment shares hits with this muon, with
 //   its track / segment purity and truth fraction w.r.t. it and its PF / ME0-ID flags. An
 //   efficiency at a threshold X is "a candidate with trkPurity >= X and segPurity >= X".
 // The ME0 muon-ID ValueMaps are optional (-2 when absent).
@@ -117,7 +116,7 @@ private:
   };
   ME0ID me0idOf(reco::TrackRef const& track, edm::Event const& event) const;
 
-  // a tracker muon with ME0 chamber matches
+  // a global or tracker muon
   struct Candidate {
     reco::Muon const* muon;
     reco::TrackRef track;
@@ -148,8 +147,6 @@ private:
   // collections, as MuonInterpretationAlgo does)
   const edm::EDGetTokenT<std::vector<reco::Track>> kfTracksToken_;
   const edm::EDGetTokenT<std::vector<int>> kfSeedIdsToken_;
-  // true: only tracker muons with ME0 chamber matches; false: every global or tracker muon
-  const bool requireME0Match_;
 
   TTree* recoTree_ = nullptr;
   TTree* genTree_ = nullptr;
@@ -221,14 +218,13 @@ ME0TruthNtuplizer::ME0TruthNtuplizer(edm::ParameterSet const& cfg)
       cscFixedToken_(consumes(cfg.getParameter<edm::InputTag>("cscSegmentRecoToTruthFixed"))),
       cscT2RToken_(consumes(cfg.getParameter<edm::InputTag>("cscSegmentTruthToReco"))),
       kfTracksToken_(consumes(cfg.getParameter<edm::InputTag>("kfTracks"))),
-      kfSeedIdsToken_(consumes(cfg.getParameter<edm::InputTag>("kfSeedingTrackIds"))),
-      requireME0Match_(cfg.getParameter<bool>("requireME0Match")) {
+      kfSeedIdsToken_(consumes(cfg.getParameter<edm::InputTag>("kfSeedingTrackIds"))) {
   usesResource("TFileService");
 }
 
 void ME0TruthNtuplizer::beginJob() {
   edm::Service<TFileService> fs;
-  recoTree_ = fs->make<TTree>("trackerMuons", "Tracker muons with ME0 chamber matches: truth association");
+  recoTree_ = fs->make<TTree>("trackerMuons", "Global or tracker muons: truth association");
   genTree_ = fs->make<TTree>("genMuons", "Truth muons: the tracker muons sharing hits with them");
 
   for (TTree* t : {recoTree_, genTree_}) {
@@ -463,12 +459,12 @@ void ME0TruthNtuplizer::analyze(edm::Event const& event, edm::EventSetup const&)
     }
   }
 
-  // ── tracker muons with ME0 chamber matches (or every global / tracker muon) ──
+  // ── global or tracker muons ──
   std::vector<Candidate> cands;
   if (muons.isValid()) {
     for (unsigned int i = 0; i < muons->size(); ++i) {
       auto const& mu = (*muons)[i];
-      if (!(mu.isTrackerMuon() || (!requireME0Match_ && mu.isGlobalMuon())) || mu.innerTrack().isNull() ||
+      if (!(mu.isTrackerMuon() || mu.isGlobalMuon()) || mu.innerTrack().isNull() ||
           mu.innerTrack().id() != trackPid)
         continue;
       Candidate c{&mu, mu.innerTrack(), mu.isPFMuon(), PFMuonAlgo::isMuon(reco::MuonRef(muons, i)), 0, {}, {}, {}};
@@ -480,8 +476,6 @@ void ME0TruthNtuplizer::analyze(edm::Event const& event, edm::EventSetup const&)
           if (s.gemSegmentRef.isNonnull() && s.gemSegmentRef.id() == segPid)
             c.segments.push_back(&s);
       }
-      if (requireME0Match_ && c.nME0Chambers == 0)
-        continue;
       c.me0id = me0idOf(c.track, event);
       c.me0id.kfNValidHits = kfNValidOfTrack[c.track.key()];
       // every segment of every chamber, with its key in the collection of its subdetector
@@ -758,8 +752,6 @@ void ME0TruthNtuplizer::analyze(edm::Event const& event, edm::EventSetup const&)
 void ME0TruthNtuplizer::fillDescriptions(edm::ConfigurationDescriptions& descriptions) {
   edm::ParameterSetDescription desc;
   desc.add<double>("muonMinPt", 0.5);
-  desc.add<bool>("requireME0Match", true)
-      ->setComment("true: only tracker muons with ME0 chamber matches; false: every global or tracker muon");
   desc.add<edm::InputTag>("kfTracks", edm::InputTag("ticlTrackstersKalmanFilter", "HGCALTracks"));
   desc.add<edm::InputTag>("kfSeedingTrackIds", edm::InputTag("ticlTrackstersKalmanFilter", "HGCSeedingTrackIds"));
   desc.add<double>("genMinAbsEta", 1.5);

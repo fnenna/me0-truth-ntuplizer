@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run the step3 RECO + truth associators + ME0TruthNtuplizer on a few events.
-#   run_test.sh <step2 file> [nEvents=2] [extra cmsRun options, e.g. allMuons=1 recoContent=slim]
+#   run_test.sh <step2 file> [nEvents=2] [extra cmsRun options, e.g. recoContent=slim]
 # The step2 file must have the truth graph (truthLogicalGraphProducer and the raw graph of the
 # mixing) and the muon digi sim links (FEVTDEBUGHLT). Output in test/run/: me0_truth.root,
 # log.txt (and step3.root with recoContent=slim).

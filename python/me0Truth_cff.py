@@ -43,8 +43,6 @@ me0TruthNtuplizer = cms.EDAnalyzer(
     # KF valid hits computed from the KF collections (overrides me0idKFNValidHits)
     kfTracks=cms.InputTag("ticlTrackstersKalmanFilter", "HGCALTracks"),
     kfSeedingTrackIds=cms.InputTag("ticlTrackstersKalmanFilter", "HGCSeedingTrackIds"),
-    # True: only tracker muons with ME0 chamber matches; False: every global or tracker muon
-    requireME0Match=cms.bool(True),
     # all muon segments (mseg* branches)
     dtSegments=cms.InputTag("dt4DSegments"),
     cscSegments=cms.InputTag("cscSegments"),

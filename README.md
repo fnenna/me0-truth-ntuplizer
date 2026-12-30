@@ -58,7 +58,6 @@ output goes to `test/run/`: `me0_truth.root` and `log.txt`.
 
 | Option | Default | Effect |
 |---|---|---|
-| `allMuons=1` | `0`: only tracker muons with ME0 chamber matches | ntuple every global or tracker muon |
 | `recoContent=slim` | `none` | also write `step3.root` with the products needed to redo the analysis without the RECO (about 10 MB/event) |
 
 ## Ntuple

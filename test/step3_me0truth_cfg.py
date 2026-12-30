@@ -4,7 +4,6 @@ step3_RECO_cfg.py is made once by setup_configs.sh (me0id or plain).
 
 Options:
   inputFiles=...  maxEvents=...
-  allMuons=1|0        1: every global or tracker muon; 0 (default): tracker muons with ME0 matches
   recoContent=none|slim  none (default): only the ntuple; slim: also step3.root with the products
                       needed to redo the muon / PF / truth analysis without the RECO (~10 MB/event)
 Output: me0_truth.root (me0truth/trackerMuons, me0truth/genMuons)
@@ -22,8 +21,6 @@ from FWCore.ParameterSet.VarParsing import VarParsing
 _here = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
 
 options = VarParsing("analysis")
-options.register("allMuons", 0, VarParsing.multiplicity.singleton, VarParsing.varType.int,
-                 "ntuple every global or tracker muon (1), not only tracker muons with ME0 matches (0)")
 options.register("recoContent", "none", VarParsing.multiplicity.singleton, VarParsing.varType.string,
                  "content of step3.root: none or slim")
 options.parseArguments()
@@ -79,5 +76,5 @@ else:
     raise ValueError("recoContent must be none or slim, not %r" % options.recoContent)
 
 from GenAnalysis.ME0Truth.me0Truth_cff import addME0Truth
-addME0Truth(process, "me0_truth.root", requireME0Match=cms.bool(not options.allMuons))
+addME0Truth(process, "me0_truth.root")
 
