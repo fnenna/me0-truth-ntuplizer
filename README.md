@@ -17,6 +17,7 @@ the purity, a continuous quantity.
 | `test/setup_configs.sh` | makes `step3_RECO_cfg.py` with `cmsDriver.py` |
 | `test/step3_me0truth_cfg.py` | step3 RECO + track truth associator + ntuplizer |
 | `test/run_test.sh` | runs `step3_me0truth_cfg.py` on a few events |
+| `scripts/plot_eff_fake.py` | efficiency and fake rate vs pt and \|eta\| from the ntuple |
 
 ## Setup
 
@@ -108,3 +109,26 @@ kinematic window is chosen in the analysis).
 Efficiency at a threshold X: the fraction of truth muons with a candidate with
 `cand_trkPurity >= X`. Add a flag, for example `cand_isPFMuon == 1`, for the efficiency of that
 muon selection.
+
+## Plots
+
+`scripts/plot_eff_fake.py` makes the efficiency and fake-rate plots vs pt and |eta|. Run it in
+cmsenv, which provides uproot, awkward, matplotlib, mplhep and scipy:
+
+```bash
+python3 scripts/plot_eff_fake.py "test/run/me0_truth*.root" --out plots --purity 0.5
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--purity` | 0.5 | purity threshold X |
+| `--match` | `track trackSeg` | `track`: `trkMuPurity >= X`; `trackSeg`: also `isMatched` and every segment purity >= X |
+| `--eta` | 2.0 2.8 | \|eta\| window of the pt plots |
+| `--pt` | 2 inf | pt window of the \|eta\| plots |
+| `--with-pileup` | off | efficiency also for the pileup truth muons (default: `isSignal` only) |
+| `--categories-sel` | `PF` | selection of the match-category plot (`tracker`, `global`, `PF`) |
+
+For each match it writes `eff_vs_pt`, `eff_vs_eta`, `fake_vs_pt` and `fake_vs_eta`, with one
+series per selection (tracker, global, PF), and `categories_vs_eta_<sel>`, the fraction of
+the selected reco muons in each match category. The legend gives the integral in the window.
+The error bars are the 68% Clopper-Pearson intervals.
