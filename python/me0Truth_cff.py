@@ -14,8 +14,6 @@ _trk = "allTrackToTruthBranchAssociators"
 me0TruthNtuplizer = cms.EDAnalyzer(
     "ME0TruthNtuplizer",
     muonMinPt=cms.double(0.5),
-    genMinAbsEta=cms.double(1.5),
-    genMaxAbsEta=cms.double(3.2),
     src=cms.InputTag("truthLogicalGraphProducer"),
     muons=cms.InputTag("muons"),  # final muons: isPFMuon after PF-TICL
     tracks=cms.InputTag("generalTracks"),

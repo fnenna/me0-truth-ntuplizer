@@ -6,9 +6,9 @@
 // TTree trackerMuons: one entry per reco global or tracker muon, with its flags and the purity of
 //   its track w.r.t. the best truth muon (trkMuPurity, 0 if none). Fake rate at a threshold X:
 //   fraction of the muons with trkMuPurity < X.
-// TTree genMuons: one entry per truth muon (pt > muonMinPt, genMinAbsEta < |eta| < genMaxAbsEta),
-//   with every reco muon whose track shares hits with it (cand_*). Efficiency at a threshold X:
-//   fraction of the truth muons with a candidate with cand_trkPurity >= X.
+// TTree genMuons: one entry per truth muon with pt > muonMinPt, with every reco muon whose track
+//   shares hits with it (cand_*). Efficiency at a threshold X: fraction of the truth muons with a
+//   candidate with cand_trkPurity >= X.
 
 #include <algorithm>
 #include <cmath>
@@ -54,7 +54,7 @@ private:
   void beginJob() override;
   void analyze(edm::Event const&, edm::EventSetup const&) override;
 
-  const double muonMinPt_, genMinAbsEta_, genMaxAbsEta_;
+  const double muonMinPt_;
   const edm::EDGetTokenT<truth::Graph> graphToken_;
   const edm::EDGetTokenT<reco::MuonCollection> muonsToken_;
   const edm::EDGetTokenT<reco::TrackCollection> tracksToken_;
@@ -76,8 +76,6 @@ private:
 
 ME0TruthNtuplizer::ME0TruthNtuplizer(edm::ParameterSet const& cfg)
     : muonMinPt_(cfg.getParameter<double>("muonMinPt")),
-      genMinAbsEta_(cfg.getParameter<double>("genMinAbsEta")),
-      genMaxAbsEta_(cfg.getParameter<double>("genMaxAbsEta")),
       graphToken_(consumes(cfg.getParameter<edm::InputTag>("src"))),
       muonsToken_(consumes(cfg.getParameter<edm::InputTag>("muons"))),
       tracksToken_(consumes(cfg.getParameter<edm::InputTag>("tracks"))),
@@ -157,7 +155,7 @@ void ME0TruthNtuplizer::analyze(edm::Event const& event, edm::EventSetup const&)
     if (!isMuon(id))
       continue;
     auto const& p4 = graph.particles()[id].momentum;
-    if (p4.pt() < muonMinPt_ || std::abs(p4.eta()) < genMinAbsEta_ || std::abs(p4.eta()) > genMaxAbsEta_)
+    if (p4.pt() < muonMinPt_)
       continue;
     g_pt = p4.pt();
     g_eta = p4.eta();
@@ -189,8 +187,6 @@ void ME0TruthNtuplizer::analyze(edm::Event const& event, edm::EventSetup const&)
 void ME0TruthNtuplizer::fillDescriptions(edm::ConfigurationDescriptions& descriptions) {
   edm::ParameterSetDescription desc;
   desc.add<double>("muonMinPt", 0.5);
-  desc.add<double>("genMinAbsEta", 1.5);
-  desc.add<double>("genMaxAbsEta", 3.2);
   desc.add<edm::InputTag>("src", edm::InputTag("truthLogicalGraphProducer"));
   desc.add<edm::InputTag>("muons", edm::InputTag("muons"));
   desc.add<edm::InputTag>("tracks", edm::InputTag("generalTracks"));

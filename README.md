@@ -63,7 +63,8 @@ particle.
 
 Fake rate at a threshold X: the fraction of muons with `trkMuPurity < X`.
 
-**`genMuons`**: one entry per truth muon with `pt > muonMinPt` and `genMinAbsEta < |eta| < genMaxAbsEta`.
+**`genMuons`**: one entry per truth muon with `pt > muonMinPt` (no cut in eta: the
+kinematic window is chosen in the analysis).
 
 | Branch | Content |
 |---|---|
