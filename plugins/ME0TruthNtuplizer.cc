@@ -1,39 +1,28 @@
 // ME0TruthNtuplizer: the muon efficiency and fake rate from the truth-graph association of the
-// muon inner tracks (allTrackToTruthBranchAssociators, metric SharedHits).
+// inner track and of the arbitrated segments (DT, CSC, GEM) of each reco muon.
 //
-//   purity  shared rechits / rechits of the track = 1 - score of the RecoToTruthFixed row
+// purity of a track or segment w.r.t. a truth particle = shared rechits / rechits
+//                                                      = 1 - score of its RecoToTruthFixed row
 //
-// TTree trackerMuons: one entry per reco muon with an inner track, with its flags and the purity of
-//   its track w.r.t. the best truth muon (trkMuPurity, 0 if none). Fake rate at a threshold X:
-//   fraction of the muons with trkMuPurity < X.
-// TTree genMuons: one entry per truth muon with pt > muonMinPt (graph_* = momentum of the truth-graph
-//   particle: GEN for GEN+SIM particles, SimTrack for SIM-only ones), with every reco muon whose track
-//   shares hits with it (cand_*). Efficiency at a threshold X: fraction of the truth muons with a
-//   candidate with cand_trkPurity >= X.
-//
-// Segments: the DT, CSC and GEM (GE0) segments arbitrated to the muon (best in the chamber and
-// belonging to the track, as in reco::Muon::numberOfMatches), with the purity of each segment
-// w.r.t. the truth muon (allDT/CSC/GEMSegmentToTruthBranchAssociators): trackerMuons seg_* w.r.t.
-// the best truth muon of the track, genMuons cand_seg* w.r.t. the truth muon of the entry. A
-// purity of 0: the segment has no hit of that truth muon. subdet: 1 DT, 2 CSC, 4 GEM.
+// TTree trackerMuons: one entry per reco muon with an inner track.
+// TTree genMuons: one entry per truth muon with pt > muonMinPt, with the reco muons whose track
+//   shares hits with it (cand_*). graph_* is the momentum of the truth-graph particle.
 //
 // Match category of a reco muon: the best truth muon of the track (highest purity) vs the best
-// truth muon of the segments (highest purity summed over the segments). The purity thresholds
-// are left to the analysis.
-//   0 matched          track and segments: the same truth muon (isMatched = 1)
-//   1 differentMuons   track and segments: two different truth muons
-//   2 trackOnly        track: a truth muon; segments: no hit of a truth muon
-//   3 segmentsOnly     segments: a truth muon; track: no hit of a truth muon
-//   4 noMuon           segments, but neither they nor the track have hits of a truth muon
-//   5 noSegments       no arbitrated segment; track: a truth muon
-//   6 noSegmentsNoMuon no arbitrated segment; track: no hit of a truth muon
-// genMuons: cand_matchCategory is the category of the reco muon; cand_isMatched = 1 if it is
-// matched and its truth muon is the one of the entry.
+// truth muon of the segments (highest purity summed over the segments). No purity threshold.
+//   0 matched           the same truth muon
+//   1 differentMuons    two different truth muons
+//   2 trackOnly         only the track has hits of a truth muon
+//   3 segmentsOnly      only the segments have hits of a truth muon
+//   4 noMuon            neither the track nor the segments have hits of a truth muon
+//   5 noSegments        no arbitrated segment, the track has hits of a truth muon
+//   6 noSegmentsNoMuon  no arbitrated segment, the track has no hit of a truth muon
 
-#include <algorithm>
 #include <cmath>
 #include <map>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "CommonTools/UtilAlgos/interface/TFileService.h"
@@ -57,33 +46,90 @@
 
 namespace {
   using MapType = ticl::TICLAssociationMap<ticl::mapWithSharedEnergyAndScore>;
+  using Row = std::remove_cvref_t<decltype(std::declval<MapType const&>()[0])>;
 
-  // the entries of one row of a map, or an empty row if the map is missing / too short
-  template <typename H>
-  auto const* rowOf(H const& h, unsigned int i) {
-    using Row = std::remove_cvref_t<decltype((*h)[0])>;
-    static const Row empty;
-    return (h.isValid() && i < h->size()) ? &(*h)[i] : &empty;
-  }
+  enum MatchCategory { kMatched, kDifferentMuons, kTrackOnly, kSegmentsOnly, kNoMuon, kNoSegments, kNoSegmentsNoMuon };
 
-  enum MatchCategory {
-    kMatched = 0,
-    kDifferentMuons,
-    kTrackOnly,
-    kSegmentsOnly,
-    kNoMuon,
-    kNoSegments,
-    kNoSegmentsNoMuon
+  struct Maps {
+    edm::Handle<MapType> track, dt, csc, gem;
   };
 
-  int matchCategory(int trkMuId, int segMuId, bool hasSegments) {
-    if (!hasSegments)
-      return trkMuId >= 0 ? kNoSegments : kNoSegmentsNoMuon;
-    if (trkMuId >= 0 && segMuId >= 0)
-      return trkMuId == segMuId ? kMatched : kDifferentMuons;
-    if (trkMuId >= 0)
+  struct RecoMuon {
+    reco::Muon const* mu;
+    Row const* trackRow;
+    std::vector<int> segSubdets;  // 1 DT, 2 CSC, 4 GEM
+    std::vector<Row const*> segRows;
+    int trkMuId = -1;  // best truth muon of the track (-1 if none)
+    float trkMuPurity = 0.f;
+    int segMuId = -1;  // best truth muon of the segments (-1 if none)
+    int category = kNoSegmentsNoMuon;
+  };
+
+  // row i of a map, or an empty row if the map is missing / too short
+  Row const* rowOf(edm::Handle<MapType> const& map, unsigned int i) {
+    static const Row empty;
+    return (map.isValid() && i < map->size()) ? &(*map)[i] : &empty;
+  }
+
+  // purity of a row w.r.t. the truth particle id (0 if the row does not contain it)
+  float purityOf(Row const* row, int id) {
+    for (auto const& e : *row)
+      if (static_cast<int>(e.index()) == id)
+        return 1.f - e.score();
+    return 0.f;
+  }
+
+  bool isMuon(truth::Graph const& graph, unsigned int id) { return std::abs(graph.particle(id).pdgId()) == 13; }
+
+  // the truth muon with the highest purity summed over the rows, and that purity ({-1, 0} if none)
+  std::pair<int, float> bestMuon(std::vector<Row const*> const& rows, truth::Graph const& graph) {
+    std::map<int, float> purities;
+    for (auto const* row : rows)
+      for (auto const& e : *row)
+        if (isMuon(graph, e.index()))
+          purities[e.index()] += 1.f - e.score();
+    std::pair<int, float> best{-1, 0.f};
+    for (auto const& [id, purity] : purities)
+      if (purity > best.second)
+        best = {id, purity};
+    return best;
+  }
+
+  int matchCategory(RecoMuon const& m) {
+    const bool trkMu = m.trkMuId >= 0, segMu = m.segMuId >= 0;
+    if (m.segRows.empty())
+      return trkMu ? kNoSegments : kNoSegmentsNoMuon;
+    if (trkMu && segMu)
+      return m.trkMuId == m.segMuId ? kMatched : kDifferentMuons;
+    if (trkMu)
       return kTrackOnly;
-    return segMuId >= 0 ? kSegmentsOnly : kNoMuon;
+    return segMu ? kSegmentsOnly : kNoMuon;
+  }
+
+  // the segments arbitrated to the muon (best in the chamber and belonging to the track, as in
+  // reco::Muon::numberOfMatches), with their truth map rows
+  void addSegments(RecoMuon& m, Maps const& maps) {
+    using SM = reco::MuonSegmentMatch;
+    for (auto const& chamber : m.mu->matches()) {
+      for (auto const& s : chamber.segmentMatches) {
+        if (!s.isMask(SM::BestInChamberByDR) || !s.isMask(SM::BelongsToTrackByDR))
+          continue;
+        if (s.dtSegmentRef.isNonnull()) {
+          m.segSubdets.push_back(MuonSubdetId::DT);
+          m.segRows.push_back(rowOf(maps.dt, s.dtSegmentRef.key()));
+        } else if (s.cscSegmentRef.isNonnull()) {
+          m.segSubdets.push_back(MuonSubdetId::CSC);
+          m.segRows.push_back(rowOf(maps.csc, s.cscSegmentRef.key()));
+        }
+      }
+      for (auto const& s : chamber.gemMatches) {
+        if (s.gemSegmentRef.isNull() || !s.isMask(SM::BestInChamberByDX_DPhiDZ) ||
+            !s.isMask(SM::BelongsToTrackByDX_DPhiDZ))
+          continue;
+        m.segSubdets.push_back(MuonSubdetId::GEM);
+        m.segRows.push_back(rowOf(maps.gem, s.gemSegmentRef.key()));
+      }
+    }
   }
 }  // namespace
 
@@ -100,8 +146,7 @@ private:
   const edm::EDGetTokenT<truth::Graph> graphToken_;
   const edm::EDGetTokenT<reco::MuonCollection> muonsToken_;
   const edm::EDGetTokenT<reco::TrackCollection> tracksToken_;
-  const edm::EDGetTokenT<MapType> trkFixedToken_;
-  const edm::EDGetTokenT<MapType> dtFixedToken_, cscFixedToken_, gemFixedToken_;
+  const edm::EDGetTokenT<MapType> trkFixedToken_, dtFixedToken_, cscFixedToken_, gemFixedToken_;
 
   TTree* recoTree_ = nullptr;
   TTree* genTree_ = nullptr;
@@ -135,7 +180,7 @@ ME0TruthNtuplizer::ME0TruthNtuplizer(edm::ParameterSet const& cfg)
 
 void ME0TruthNtuplizer::beginJob() {
   edm::Service<TFileService> fs;
-  recoTree_ = fs->make<TTree>("trackerMuons", "Reco muons with an inner track: purity of the track and segments");
+  recoTree_ = fs->make<TTree>("trackerMuons", "Reco muons with an inner track: truth of the track and segments");
   genTree_ = fs->make<TTree>("genMuons", "Truth muons: the reco muons whose track shares hits with them");
   for (TTree* t : {recoTree_, genTree_}) {
     t->Branch("run", &b_run, "run/i");
@@ -177,136 +222,76 @@ void ME0TruthNtuplizer::analyze(edm::Event const& event, edm::EventSetup const&)
   b_event = event.id().event();
 
   auto const& graph = event.get(graphToken_);
-  const unsigned int nParticles = graph.nParticles();
   auto const muons = event.getHandle(muonsToken_);
   auto const tracks = event.getHandle(tracksToken_);
-  auto const trkFixed = event.getHandle(trkFixedToken_);
-  auto const dtFixed = event.getHandle(dtFixedToken_);
-  auto const cscFixed = event.getHandle(cscFixedToken_);
-  auto const gemFixed = event.getHandle(gemFixedToken_);
-  const edm::ProductID trackPid = tracks.isValid() ? tracks.id() : edm::ProductID{};
+  const Maps maps{event.getHandle(trkFixedToken_),
+                  event.getHandle(dtFixedToken_),
+                  event.getHandle(cscFixedToken_),
+                  event.getHandle(gemFixedToken_)};
 
-  auto isMuon = [&](unsigned int id) { return std::abs(graph.particle(id).pdgId()) == 13; };
-
-  // purity of a map row w.r.t. the truth particle id (0 if the row does not contain it)
-  using Row = std::remove_cvref_t<decltype(*rowOf(trkFixed, 0))>;
-  auto purityOf = [](Row const* row, int id) {
-    for (auto const& e : *row)
-      if (static_cast<int>(e.index()) == id)
-        return 1.f - e.score();
-    return 0.f;
-  };
-
-  // muons whose inner track is in the associated track collection, with the truth map rows of
-  // their arbitrated segments (subdet, row), the best truth muon of the track and of the segments
-  // (-1 if none) and the match category
-  struct RecoMuon {
-    reco::Muon const* mu;
-    std::vector<std::pair<int, Row const*>> segments;
-    float trkMuPurity = 0.f;
-    int trkMuId = -1, segMuId = -1, category = kNoSegmentsNoMuon;
-  };
+  // ── reco muons with an inner track in the associated track collection, with their truth ──
   std::vector<RecoMuon> recoMuons;
-  if (muons.isValid())
+  if (muons.isValid() && tracks.isValid())
     for (auto const& mu : *muons) {
-      if (mu.innerTrack().isNull() || mu.innerTrack().id() != trackPid)
+      if (mu.innerTrack().isNull() || mu.innerTrack().id() != tracks.id())
         continue;
-      RecoMuon& m = recoMuons.emplace_back(RecoMuon{&mu, {}});
-      for (auto const& ch : mu.matches()) {
-        for (auto const& s : ch.segmentMatches) {
-          if (!s.isMask(reco::MuonSegmentMatch::BestInChamberByDR) ||
-              !s.isMask(reco::MuonSegmentMatch::BelongsToTrackByDR))
-            continue;
-          if (s.dtSegmentRef.isNonnull())
-            m.segments.emplace_back(MuonSubdetId::DT, rowOf(dtFixed, s.dtSegmentRef.key()));
-          else if (s.cscSegmentRef.isNonnull())
-            m.segments.emplace_back(MuonSubdetId::CSC, rowOf(cscFixed, s.cscSegmentRef.key()));
-        }
-        for (auto const& s : ch.gemMatches)
-          if (s.gemSegmentRef.isNonnull() && s.isMask(reco::MuonSegmentMatch::BestInChamberByDX_DPhiDZ) &&
-              s.isMask(reco::MuonSegmentMatch::BelongsToTrackByDX_DPhiDZ))
-            m.segments.emplace_back(MuonSubdetId::GEM, rowOf(gemFixed, s.gemSegmentRef.key()));
-      }
-      for (auto const& e : *rowOf(trkFixed, mu.innerTrack().key()))
-        if (isMuon(e.index()) && 1.f - e.score() > m.trkMuPurity) {
-          m.trkMuPurity = 1.f - e.score();
-          m.trkMuId = e.index();
-        }
-      std::map<int, float> segMuPurities;
-      for (auto const& [subdet, row] : m.segments)
-        for (auto const& e : *row)
-          if (isMuon(e.index()))
-            segMuPurities[e.index()] += 1.f - e.score();
-      float best = 0.f;
-      for (auto const& [id, purity] : segMuPurities)
-        if (purity > best) {
-          best = purity;
-          m.segMuId = id;
-        }
-      m.category = matchCategory(m.trkMuId, m.segMuId, !m.segments.empty());
+      RecoMuon m{&mu, rowOf(maps.track, mu.innerTrack().key())};
+      addSegments(m, maps);
+      std::tie(m.trkMuId, m.trkMuPurity) = bestMuon({m.trackRow}, graph);
+      m.segMuId = bestMuon(m.segRows, graph).first;
+      m.category = matchCategory(m);
+      recoMuons.push_back(std::move(m));
     }
 
-  // ── reco muons: purity of the track and of the segments w.r.t. the best truth muon of the track ──
-  for (auto const& [mu, segments, trkMuPurity, trkMuId, segMuId, category] : recoMuons) {
-    r_pt = mu->pt();
-    r_eta = mu->eta();
-    r_phi = mu->phi();
-    r_isGlobal = mu->isGlobalMuon();
-    r_isTracker = mu->isTrackerMuon();
-    r_isPFMuon = mu->isPFMuon();
-    r_trkMuPurity = trkMuPurity;
-    r_matchCategory = category;
-    r_isMatched = category == kMatched;
-    r_segSubdet.clear();
+  // ── trackerMuons ──
+  for (auto const& m : recoMuons) {
+    r_pt = m.mu->pt();
+    r_eta = m.mu->eta();
+    r_phi = m.mu->phi();
+    r_isGlobal = m.mu->isGlobalMuon();
+    r_isTracker = m.mu->isTrackerMuon();
+    r_isPFMuon = m.mu->isPFMuon();
+    r_trkMuPurity = m.trkMuPurity;
+    r_segSubdet = m.segSubdets;
     r_segMuPurity.clear();
-    for (auto const& [subdet, row] : segments) {
-      r_segSubdet.push_back(subdet);
-      r_segMuPurity.push_back(purityOf(row, trkMuId));
-    }
+    for (auto const* row : m.segRows)
+      r_segMuPurity.push_back(purityOf(row, m.trkMuId));
+    r_matchCategory = m.category;
+    r_isMatched = m.category == kMatched;
     recoTree_->Fill();
   }
 
-  // ── truth muons: the reco muons whose track shares hits with them ──
-  for (unsigned int id = 0; id < nParticles; ++id) {
-    if (!isMuon(id))
-      continue;
+  // ── genMuons ──
+  for (unsigned int id = 0; id < graph.nParticles(); ++id) {
     auto const& p4 = graph.particles()[id].momentum;
-    if (p4.pt() < muonMinPt_)
+    if (!isMuon(graph, id) || p4.pt() < muonMinPt_)
       continue;
     g_pt = p4.pt();
     g_eta = p4.eta();
     g_phi = p4.phi();
     g_isSignal = graph.particle(id).isSignal();
-    c_pt.clear();
-    c_eta.clear();
-    c_trkPurity.clear();
-    c_isGlobal.clear();
-    c_isTracker.clear();
-    c_isPFMuon.clear();
+    for (auto* v : {&c_pt, &c_eta, &c_trkPurity})
+      v->clear();
+    for (auto* v : {&c_isGlobal, &c_isTracker, &c_isPFMuon, &c_matchCategory, &c_isMatched})
+      v->clear();
     c_segSubdet.clear();
     c_segPurity.clear();
-    c_matchCategory.clear();
-    c_isMatched.clear();
-    for (auto const& [mu, segments, trkMuPurity, trkMuId, segMuId, category] : recoMuons) {
-      for (auto const& e : *rowOf(trkFixed, mu->innerTrack().key())) {
-        if (e.index() != id)
-          continue;
-        c_pt.push_back(mu->pt());
-        c_eta.push_back(mu->eta());
-        c_trkPurity.push_back(1.f - e.score());
-        c_isGlobal.push_back(mu->isGlobalMuon());
-        c_isTracker.push_back(mu->isTrackerMuon());
-        c_isPFMuon.push_back(mu->isPFMuon());
-        c_matchCategory.push_back(category);
-        c_isMatched.push_back(category == kMatched && trkMuId == static_cast<int>(id));
-        auto& subdets = c_segSubdet.emplace_back();
-        auto& purities = c_segPurity.emplace_back();
-        for (auto const& [subdet, row] : segments) {
-          subdets.push_back(subdet);
-          purities.push_back(purityOf(row, id));
-        }
-        break;
-      }
+    for (auto const& m : recoMuons) {
+      const float trkPurity = purityOf(m.trackRow, id);
+      if (trkPurity == 0.f)  // the track has no hit of this truth muon
+        continue;
+      c_pt.push_back(m.mu->pt());
+      c_eta.push_back(m.mu->eta());
+      c_isGlobal.push_back(m.mu->isGlobalMuon());
+      c_isTracker.push_back(m.mu->isTrackerMuon());
+      c_isPFMuon.push_back(m.mu->isPFMuon());
+      c_trkPurity.push_back(trkPurity);
+      c_segSubdet.push_back(m.segSubdets);
+      auto& segPurity = c_segPurity.emplace_back();
+      for (auto const* row : m.segRows)
+        segPurity.push_back(purityOf(row, id));
+      c_matchCategory.push_back(m.category);
+      c_isMatched.push_back(m.category == kMatched && m.trkMuId == static_cast<int>(id));
     }
     genTree_->Fill();
   }
